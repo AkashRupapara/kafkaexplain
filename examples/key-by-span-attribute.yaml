@@ -1,0 +1,27 @@
+# Spans are keyed by a span attribute, so one consumer sees all spans for a pod.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+
+processors:
+  partitioning:
+    keys:
+      pod_ip: 'span.attributes["k8s.pod.ip"]'
+
+exporters:
+  kafka:
+    brokers: ["localhost:9092"]
+    traces:
+      message_key_from_metadata_key: pod_ip
+    sending_queue:
+      batch:
+        partition:
+          metadata_keys: [pod_ip]
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [partitioning]
+      exporters: [kafka]

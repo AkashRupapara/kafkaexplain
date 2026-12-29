@@ -1,0 +1,29 @@
+# Valid as far as the exporter is concerned, but probably not what you want.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+
+processors:
+  batch:
+
+exporters:
+  kafka:
+    brokers: ["localhost:9092"]
+    traces:
+      message_key_from_metadata_key: tenant_id
+    logs:
+      encoding: raw
+    partition_logs_by_resource_attributes: true
+    record_partitioner:
+      round_robin: {}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [kafka]
+    logs:
+      receivers: [otlp]
+      exporters: [kafka]
