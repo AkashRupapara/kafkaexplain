@@ -219,14 +219,20 @@ func TestSimulateRoundRobinSplitsKeys(t *testing.T) {
 
 func TestSimulateHeaders(t *testing.T) {
 	t.Parallel()
-	c := load(t, "logs", "", "", "signal_header: true\ninclude_metadata_keys: [tenant]\nrecord_headers:\n  - name: env\n    value: prod")
-	sim, err := Simulate(context.Background(), valid(t, c).Config, "logs")
+	c := load(t, "logs", "", "", "signal_header: true\ninclude_metadata_keys: [tenant]\nrecord_headers:\n  - {name: token, value: s3cret-1}\n  - {name: token, value: s3cret-2}")
+	cfg := valid(t, c).Config
+	sim, err := Simulate(context.Background(), cfg, "logs")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := sim.Messages[0].Headers
-	if h["tenant"] != "example-tenant" || h["env"] != "prod" || h["otelcol.signal"] != "logs" {
-		t.Errorf("headers = %v", h)
+	got := slices.Clone(sim.Messages[0].Headers)
+	slices.SortFunc(got, func(a, b Header) int { return strings.Compare(a.Name, b.Name) })
+	want := []Header{{"otelcol.signal", "logs"}, {"tenant", "example-tenant"}, {"token", redacted}, {"token", redacted}}
+	if !slices.Equal(got, want) {
+		t.Errorf("headers = %v, want %v", got, want)
+	}
+	if string(cfg.RecordHeaders[0].Value) != "s3cret-1" {
+		t.Error("Simulate changed the caller's headers")
 	}
 }
 

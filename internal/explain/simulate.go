@@ -35,16 +35,25 @@ import (
 // ErrNotSimulated means the config needs something this tool cannot run.
 var ErrNotSimulated = errors.New("not simulated")
 
+// redacted replaces record_headers values, which the exporter treats as sensitive.
+const redacted = "[REDACTED]"
+
 const maxSimulatedFlush = 100 * time.Millisecond
 
 // Message is one Kafka record written by the exporter.
 type Message struct {
-	Topic     string            `json:"topic"`
-	Partition int32             `json:"partition"`
-	Key       string            `json:"key,omitempty"`
-	Items     int               `json:"items"` // -1 when the encoding can't be counted
-	Bytes     int               `json:"bytes"`
-	Headers   map[string]string `json:"headers,omitempty"`
+	Topic     string   `json:"topic"`
+	Partition int32    `json:"partition"`
+	Key       string   `json:"key,omitempty"`
+	Items     int      `json:"items"` // -1 when the encoding can't be counted
+	Bytes     int      `json:"bytes"`
+	Headers   []Header `json:"headers,omitempty"`
+}
+
+// Header is one Kafka record header. Names can repeat.
+type Header struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // Simulation is the outcome of sending one sample request.
@@ -127,22 +136,23 @@ func Simulate(ctx context.Context, original *kafkaexporter.Config, signal string
 	for _, r := range records {
 		m := Message{Topic: r.Topic, Partition: r.Partition, Key: printableKey(r.Key), Bytes: len(r.Value), Items: countItems(signal, sc.Encoding, r.Value)}
 		for _, h := range r.Headers {
-			if m.Headers == nil {
-				m.Headers = map[string]string{}
-			}
-			m.Headers[h.Key] = string(h.Value)
+			m.Headers = append(m.Headers, Header{Name: h.Key, Value: string(h.Value)})
 		}
 		sim.Messages = append(sim.Messages, m)
 	}
 	return sim, nil
 }
 
-// sandbox copies cfg and points it at the fake cluster.
+// sandbox copies cfg, points it at the fake cluster and removes secrets.
 func sandbox(original *kafkaexporter.Config, brokers []string) *kafkaexporter.Config {
 	defaults := kafkaexporter.NewFactory().CreateDefaultConfig().(*kafkaexporter.Config)
 	cfg := *original
 	cfg.ClientConfig = defaults.ClientConfig
 	cfg.ClientConfig.Brokers = brokers
+	cfg.RecordHeaders = slices.Clone(cfg.RecordHeaders)
+	for i := range cfg.RecordHeaders {
+		cfg.RecordHeaders[i].Value = redacted
+	}
 	cfg.BackOffConfig.Enabled = false
 	cfg.Producer.AllowAutoTopicCreation = true
 	cfg.Producer.Linger = min(cfg.Producer.Linger, maxSimulatedFlush)

@@ -9,9 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"maps"
 	"os"
-	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -145,8 +143,8 @@ func printText(out io.Writer, rep report) error {
 					items = "?"
 				}
 				var headers []string
-				for _, k := range slices.Sorted(maps.Keys(m.Headers)) {
-					headers = append(headers, k+"="+m.Headers[k])
+				for _, h := range m.Headers {
+					headers = append(headers, h.Name+"="+h.Value)
 				}
 				fmt.Fprintf(tw, "    %s\t%d\t%s\t%s\t%s\n", m.Topic, m.Partition, orDash(m.Key), items, orDash(strings.Join(headers, " ")))
 			}

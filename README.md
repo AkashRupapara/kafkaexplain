@@ -4,7 +4,7 @@ See what the Kafka exporter in your OpenTelemetry Collector config will actually
 
 How telemetry is split into Kafka messages, which key each message gets and which topic it goes to depend on several settings that interact. `kafkaexplain` runs the real [Kafka exporter](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/kafkaexporter) against an in-process fake Kafka and prints the messages it produced. It also flags settings that load fine but probably don't do what you want.
 
-It never connects to your brokers. Auth, TLS and persistent storage settings are removed before the exporter runs.
+It never connects to your brokers. Auth, TLS and persistent storage settings are removed before the exporter runs, and `record_headers` values are shown as `[REDACTED]`.
 
 ## Install
 
